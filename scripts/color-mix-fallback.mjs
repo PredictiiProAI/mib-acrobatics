@@ -20,7 +20,9 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
       for (let p = at.parent; p && p.type !== "root"; p = p.parent) if (p.type === "atrule" && p.name === "media") media.unshift(`@${p.name} ${p.params}`);
       const rule = `${decl.parent.selector} { ${decl.prop}: ${value}; }`;
       const css = media.reduceRight((inner, m) => `${m} { ${inner} }`, rule);
-      if (!seen.has(css)) seen.add(css), out.push(css);
+      if (seen.has(css)) return;
+      seen.add(css);
+      out.push(css);
     });
   });
 }

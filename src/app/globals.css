@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./color-mix-fallback.css";
 
 @theme inline {
   --color-ink: var(--c-ink);
@@ -29,6 +30,13 @@
   --c-graphite: #16181d;
   --c-surface: #161616;
   --c-text: #ededf0;
+  /* Same colors as channels, for browsers without color-mix() (see color-mix-fallback.css). */
+  --c-fg-rgb: 255 255 255;
+  --c-bg-rgb: 0 0 0;
+  --c-ink-rgb: 0 0 0;
+  --c-carbon-rgb: 13 14 17;
+  --c-graphite-rgb: 22 24 29;
+  --c-surface-rgb: 22 22 22;
   --c-card-shadow: 0 0 #0000;
 }
 
@@ -42,6 +50,12 @@ html[data-theme="light"] {
   --c-graphite: #f4f4f5;
   --c-surface: #ffffff;
   --c-text: #18181b;
+  --c-fg-rgb: 24 24 27;
+  --c-bg-rgb: 255 255 255;
+  --c-ink-rgb: 244 244 245;
+  --c-carbon-rgb: 255 255 255;
+  --c-graphite-rgb: 244 244 245;
+  --c-surface-rgb: 255 255 255;
   --c-card-shadow: 0 1px 2px rgb(24 24 27 / 0.06), 0 8px 24px -12px rgb(24 24 27 / 0.22);
 }
 html[data-theme="light"] .glass {
@@ -85,6 +99,13 @@ html[data-theme="light"] .text-violet-300 {
   --c-graphite: #16181d;
   --c-surface: #161616;
   --c-text: #ededf0;
+  /* Same colors as channels, for browsers without color-mix() (see color-mix-fallback.css). */
+  --c-fg-rgb: 255 255 255;
+  --c-bg-rgb: 0 0 0;
+  --c-ink-rgb: 0 0 0;
+  --c-carbon-rgb: 13 14 17;
+  --c-graphite-rgb: 22 24 29;
+  --c-surface-rgb: 22 22 22;
   --c-card-shadow: 0 0 #0000;
 }
 

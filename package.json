@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "css:fallback": "node scripts/color-mix-fallback.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",

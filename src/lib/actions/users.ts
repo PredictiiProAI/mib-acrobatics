@@ -64,6 +64,61 @@ export async function setUserAssignment(target: string, city: string, groups: st
   return { ok: true };
 }
 
+const cleanSchool = (name: unknown) => (typeof name === "string" ? name.trim().slice(0, 80) : "");
+
+function revalidateSchools() {
+  for (const path of ["/dashboard/users", "/dashboard/schedule", "/schedule", "/profil", "/"]) revalidatePath(path);
+}
+
+/** Staff only: fix a school / group name for every member and every class in Program & Grupe. */
+export async function renameSchool(oldName: string, newName: string): Promise<ActionResult> {
+  const me = await getSessionUser();
+  if (!me || !isStaff(me.role)) return { ok: false, error: "Doar antrenorii pot redenumi școlile." };
+  const from = typeof oldName === "string" ? oldName : "";
+  const to = cleanSchool(newName);
+  if (!from || !to) return { ok: false, error: "Completează numele școlii." };
+  if (from === to) return { ok: true };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_rename_group", { p_old: from, p_new: to });
+  if (error) {
+    console.error("admin_rename_group", error.message);
+    return { ok: false, error: error.code === "PGRST202" ? "Rulează migrarea 0025_city_groups.sql în Supabase." : "Școala nu a putut fi redenumită." };
+  }
+  const { error: scheduleError } = await supabase.from("schedule").update({ group_name: to }).eq("group_name", from);
+  if (scheduleError) {
+    console.error("renameSchool schedule", scheduleError.message);
+    return { ok: false, error: "Membrii au fost actualizați, dar orele din Program & Grupe nu." };
+  }
+  revalidateSchools();
+  return { ok: true };
+}
+
+/** Staff only: remove a school / group from every member. Classes in Program & Grupe must be deleted there first. */
+export async function removeSchool(name: string): Promise<ActionResult> {
+  const me = await getSessionUser();
+  if (!me || !isStaff(me.role)) return { ok: false, error: "Doar antrenorii pot șterge școlile." };
+  if (typeof name !== "string" || !name) return { ok: false, error: "Școală invalidă." };
+  const supabase = await createClient();
+  const { count } = await supabase.from("schedule").select("id", { count: "exact", head: true }).eq("group_name", name);
+  if (count) return { ok: false, error: "Școala are ore în Program & Grupe. Șterge-le de acolo întâi sau redenumește școala." };
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, error: MISSING_KEY };
+  const { data: members, error } = await admin.from("users").select("id, groups").contains("groups", [name]);
+  if (error) {
+    console.error("removeSchool", error.message);
+    return { ok: false, error: "Școala nu a putut fi ștearsă." };
+  }
+  for (const m of members ?? []) {
+    const { error: updateError } = await admin.from("users").update({ groups: (m.groups as string[]).filter((g) => g !== name) }).eq("id", m.id);
+    if (updateError) {
+      console.error("removeSchool update", updateError.message);
+      return { ok: false, error: "Școala nu a putut fi ștearsă de la toți membrii." };
+    }
+  }
+  revalidateSchools();
+  return { ok: true };
+}
+
 export type ProfileFieldsInput = {
   phone: string;
   discipline: string;

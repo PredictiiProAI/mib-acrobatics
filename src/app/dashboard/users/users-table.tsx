@@ -13,6 +13,8 @@ import {
   MapPin,
   Mail,
   MessageSquare,
+  Pencil,
+  School,
   Search,
   Send,
   Trash2,
@@ -26,6 +28,7 @@ import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "@/components/avatar";
 import { ChildrenInput } from "@/components/children-input";
+import { SuggestInput } from "@/components/suggest-input";
 import { Button } from "@/components/ui";
 import { useConfirm } from "@/components/confirm-dialog";
 import { ROLE_BADGE_STYLE } from "@/components/role-badge";
@@ -34,6 +37,8 @@ import {
   deleteUser,
   getUserActivity,
   getWaiverSubmissions,
+  removeSchool,
+  renameSchool,
   requestDocuments,
   sendBulkNotification,
   sendTestPush,
@@ -58,7 +63,7 @@ type Row =
   };
 type Me = { id: string; role: AppRole };
 /** Group names from /dashboard/schedule and cities already in use, for pickers and filters. */
-type Options = { groups: string[]; cities: string[] };
+type Options = { groups: string[]; cities: string[]; scheduled: string[] };
 
 type DocFilter = "all" | "declaratie" | "regulament" | "none";
 const DOC_FILTERS: { value: DocFilter; label: string }[] = [
@@ -108,21 +113,17 @@ function AssignmentFields({
     <div className="grid gap-3">
       <label className="grid gap-1.5">
         <span className="text-xs font-semibold text-white/60">Oraș / Localitate</span>
-        <input
-          list={`${idPrefix}-cities`}
+        <SuggestInput
+          suggestions={options.cities}
           maxLength={80}
           placeholder="ex. Iași"
           value={city}
-          onChange={(e) => onCity(e.target.value)}
+          onValueChange={onCity}
           className={field}
           name="city"
+          id={`${idPrefix}-city`}
           data-testid="assign-city"
         />
-        <datalist id={`${idPrefix}-cities`}>
-          {options.cities.map((c) => (
-            <option key={c} value={c} />
-          ))}
-        </datalist>
       </label>
       <fieldset className="grid gap-1.5">
         <legend className="mb-1.5 text-xs font-semibold text-white/60">Grupă / Școală</legend>
@@ -180,7 +181,7 @@ function AssignmentFields({
             </span>
           )}
         </div>
-        <p className="text-[11px] text-white/40">O școală nouă apare și în filtre după salvare. Ca să primească notificări de program, adaug-o și în Program & Grupe cu același nume.</p>
+        <p className="text-[11px] text-white/40">O școală nouă apare și în filtre după salvare. Ca să primească notificări de program, adaug-o și în Program & Grupe cu același nume. Un nume greșit îl corectezi din butonul „Școli” de deasupra listei de utilizatori.</p>
       </fieldset>
     </div>
   );
@@ -233,12 +234,15 @@ function ProfileEditor({ user, options }: { user: Row; options: Options }) {
         </label>
         <label className="grid gap-1.5">
           {label("Disciplină", form.discipline)}
-          <input value={form.discipline} onChange={set("discipline")} list="admin-disciplines" maxLength={80} placeholder="ex. Dans" className={field} name="discipline" />
-          <datalist id="admin-disciplines">
-            {DISCIPLINE_SUGGESTIONS.map((d) => (
-              <option key={d} value={d} />
-            ))}
-          </datalist>
+          <SuggestInput
+            suggestions={DISCIPLINE_SUGGESTIONS}
+            value={form.discipline}
+            onValueChange={(v) => setForm((f) => ({ ...f, discipline: v }))}
+            maxLength={80}
+            placeholder="ex. Dans"
+            className={field}
+            name="discipline"
+          />
         </label>
         <label className="grid gap-1.5">
           {label("Nivel", form.level)}
@@ -968,6 +972,110 @@ function RoleCell({ me, user }: { me: Me; user: Row }) {
   );
 }
 
+/** Rename or remove a school / group name for every member at once (e.g. a typo). */
+function SchoolsDialog({ users, options, onClose }: { users: Row[]; options: Options; onClose: () => void }) {
+  const router = useRouter();
+  const [confirm, confirmDialog] = useConfirm();
+  const [editing, setEditing] = useState<{ name: string; value: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const membersOf = (name: string) => users.filter((u) => u.groups.includes(name)).length;
+  const inSchedule = (name: string) => options.scheduled.includes(name);
+  const names = [...new Set([...options.groups, ...users.flatMap((u) => u.groups)])].sort((a, b) => a.localeCompare(b, "ro"));
+
+  const run = (action: () => Promise<{ ok: boolean; error?: string }>, done: string) =>
+    start(async () => {
+      const res = await action();
+      setMsg(res.ok ? { ok: true, text: done } : { ok: false, text: res.error ?? "A apărut o eroare." });
+      if (res.ok) {
+        setEditing(null);
+        router.refresh();
+      }
+    });
+  const save = () => {
+    if (!editing) return;
+    const to = editing.value.trim();
+    if (!to || to === editing.name) return setEditing(null);
+    const merge = names.find((n) => n !== editing.name && sameText(n, to));
+    run(() => renameSchool(editing.name, merge ?? to), merge ? `„${editing.name}” a fost unită cu „${merge}”.` : `Redenumită în „${to}”.`);
+  };
+  const remove = async (name: string) => {
+    const n = membersOf(name);
+    const ok = await confirm({
+      title: `Ștergi școala „${name}”?`,
+      description: n ? `Va fi scoasă din profilul a ${n} ${n === 1 ? "membru" : "membri"}. Conturile lor rămân.` : "Nu e folosită de niciun membru.",
+      confirmLabel: "Șterge școala",
+    });
+    if (ok) run(() => removeSchool(name), `„${name}” a fost ștearsă.`);
+  };
+
+  return (
+    <Modal title="Școli / Grupe" onClose={onClose}>
+      <p className="-mt-2 mb-4 text-sm text-white/60">Corectează un nume greșit: se schimbă la toți membrii și în Program & Grupe. Dacă alegi numele unei școli existente, cele două se unesc.</p>
+      <ul className="divide-y divide-white/10 rounded-2xl border border-white/10" data-testid="schools-list">
+        {names.map((name) => (
+          <li key={name} className="flex min-h-14 items-center gap-2 px-3 py-2" data-testid="school-row" data-name={name}>
+            {editing?.name === name ? (
+              <>
+                <input
+                  autoFocus
+                  value={editing.value}
+                  maxLength={80}
+                  onChange={(e) => setEditing({ name, value: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      save();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setEditing(null);
+                    }
+                  }}
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-neon-orange/70 bg-black/40 px-3 text-sm outline-none"
+                  data-testid="school-rename-input"
+                />
+                <button type="button" onClick={save} disabled={pending} aria-label="Salvează" className="grid size-10 shrink-0 place-items-center rounded-full bg-neon-green text-onaccent disabled:opacity-50" data-testid="school-rename-save">
+                  {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                </button>
+                <button type="button" onClick={() => setEditing(null)} aria-label="Renunță" className="grid size-10 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/5">
+                  <X className="size-4" />
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{name}</p>
+                  <p className="text-[11px] text-white/45">
+                    {membersOf(name)} {membersOf(name) === 1 ? "membru" : "membri"}
+                    {inSchedule(name) && " · în Program & Grupe"}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setEditing({ name, value: name })} disabled={pending} aria-label={`Redenumește ${name}`} className="grid size-10 shrink-0 place-items-center rounded-full text-white/60 hover:bg-white/5 hover:text-white" data-testid="school-rename">
+                  <Pencil className="size-4" />
+                </button>
+                {!inSchedule(name) && (
+                  <button type="button" onClick={() => remove(name)} disabled={pending} aria-label={`Șterge ${name}`} className="grid size-10 shrink-0 place-items-center rounded-full text-red-300 hover:bg-red-500/10" data-testid="school-delete">
+                    <Trash2 className="size-4" />
+                  </button>
+                )}
+              </>
+            )}
+          </li>
+        ))}
+        {!names.length && <li className="px-3 py-4 text-sm text-white/50">Nu există încă nicio școală.</li>}
+      </ul>
+      {msg && (
+        <p className={`mt-3 text-sm ${msg.ok ? "text-neon-green" : "text-red-300"}`} data-testid="schools-result">
+          {msg.text}
+        </p>
+      )}
+      <p className="mt-3 text-[11px] text-white/40">Școlile care au ore în Program & Grupe se șterg de acolo; aici doar le poți redenumi.</p>
+      {confirmDialog}
+    </Modal>
+  );
+}
+
 function BulkNotifyDialog({ users: all, groups, onClose }: { users: Row[]; groups: string[]; onClose: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
@@ -1095,6 +1203,7 @@ export function UsersTable({ me, users, options }: { me: Me; users: Row[]; optio
   const [groupFilter, setGroupFilter] = useState("all");
   const [docFilter, setDocFilter] = useState<DocFilter>("all");
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [schoolsOpen, setSchoolsOpen] = useState(false);
   const q = query.trim().toLowerCase();
   const rows = users.filter(
     (u) =>
@@ -1120,6 +1229,9 @@ export function UsersTable({ me, users, options }: { me: Me; users: Row[]; optio
         </Button>
         <Button type="button" variant="ghost" onClick={() => setBulkOpen(true)} data-testid="bulk-open">
           <Megaphone className="size-4" /> Trimite notificare push
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setSchoolsOpen(true)} data-testid="schools-open">
+          <School className="size-4" /> Școli
         </Button>
         <label className="flex min-w-60 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm focus-within:border-neon-orange/70">
           <Search className="size-4 text-white/40" />
@@ -1300,6 +1412,7 @@ export function UsersTable({ me, users, options }: { me: Me; users: Row[]; optio
       {creating && (
         <CreateUserDialog me={me} options={options} onClose={() => setCreating(false)} />
       )}
+      {schoolsOpen && <SchoolsDialog users={users} options={options} onClose={() => setSchoolsOpen(false)} />}
       {bulkOpen && <BulkNotifyDialog users={users.filter((u) => u.id !== me.id)} groups={options.groups} onClose={() => setBulkOpen(false)} />}
       {opened && <UserPanel user={opened} options={options} onClose={() => setOpenId(null)} />}
     </div>

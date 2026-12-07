@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { ChildrenInput } from "@/components/children-input";
+import { SuggestInput } from "@/components/suggest-input";
 import { Button, Input } from "@/components/ui";
 import { ACCOUNT_TYPES, AVATAR_MAX_BYTES, AVATAR_TYPES, DISCIPLINE_SUGGESTIONS, LEVEL_LABEL, LEVELS } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/client";
@@ -163,12 +164,14 @@ export function ProfileForm({ initial }: { initial: ProfileValues }) {
           <Input name="display_name" defaultValue={initial.display_name} maxLength={60} placeholder="Cum te văd ceilalți" autoComplete="nickname" />
         </Field>
         <Field label="Disciplină / Școală parteneră">
-          <Input name="discipline" defaultValue={initial.discipline} maxLength={80} list="disciplines" placeholder="ex. Dans, Gimnastică, Parkour" />
-          <datalist id="disciplines">
-            {DISCIPLINE_SUGGESTIONS.map((d) => (
-              <option key={d} value={d} />
-            ))}
-          </datalist>
+          <SuggestInput
+            name="discipline"
+            defaultValue={initial.discipline}
+            suggestions={DISCIPLINE_SUGGESTIONS}
+            maxLength={80}
+            placeholder="ex. Dans, Gimnastică, Parkour"
+            className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-sm outline-none placeholder:text-white/30 focus:border-neon-orange/70 focus:ring-2 focus:ring-neon-orange/20"
+          />
         </Field>
         <Field label="Număr de telefon">
           <Input name="phone" type="tel" defaultValue={initial.phone} maxLength={20} placeholder="07xx xxx xxx" autoComplete="tel" />

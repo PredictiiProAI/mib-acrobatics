@@ -30,6 +30,7 @@ export default async function UsersPage() {
     groups: [...(classes ?? []).map((c) => c.group_name), ...(assignments ?? []).flatMap((a) => a.groups)].filter(
       (g, i, list) => list.findIndex((x) => x.trim().toLocaleLowerCase("ro") === g.trim().toLocaleLowerCase("ro")) === i,
     ),
+    scheduled: [...new Set((classes ?? []).map((c) => c.group_name))],
     cities: [...new Set((assignments ?? []).map((a) => a.city?.trim()).filter((c): c is string => !!c))].sort(byName),
   };
 

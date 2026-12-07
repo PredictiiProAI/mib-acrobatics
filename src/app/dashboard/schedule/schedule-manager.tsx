@@ -4,6 +4,7 @@ import { Clock, Loader2, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useConfirm } from "@/components/confirm-dialog";
+import { SuggestInput } from "@/components/suggest-input";
 import { TimePicker } from "@/components/time-picker";
 import { deleteScheduleEntry, deleteScheduleGroup, saveScheduleEntry, saveScheduleGroup, type GroupInput, type ScheduleInput } from "@/lib/actions/schedule";
 import {
@@ -329,12 +330,7 @@ function EntryForm({
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="space-y-1.5 sm:col-span-2">
             <span className="text-xs font-semibold text-white/60">Grupă</span>
-            <input required list="schedule-groups" value={form.group_name} onChange={(e) => pickGroup(e.target.value)} placeholder="ex. Mini Acro" maxLength={80} className={field} name="group_name" />
-            <datalist id="schedule-groups">
-              {groupNames.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
+            <SuggestInput required suggestions={groupNames} value={form.group_name} onValueChange={pickGroup} placeholder="ex. Mini Acro" maxLength={80} className={field} name="group_name" />
           </label>
           <label className="space-y-1.5 sm:col-span-2">
             <span className="text-xs font-semibold text-white/60">Oraș / Localitate (opțional)</span>

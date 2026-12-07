@@ -102,6 +102,34 @@ function AssignmentFields({
   const all = [...new Set([...options.groups, ...groups])];
   const toggle = (g: string) => onGroups(groups.includes(g) ? groups.filter((x) => x !== g) : [...groups, g]);
   const [adding, setAdding] = useState<string | null>(null);
+  const router = useRouter();
+  const [editMode, setEditMode] = useState(false);
+  const [renaming, setRenaming] = useState<{ name: string; value: string } | null>(null);
+  const [renameMsg, setRenameMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [renamePending, startRename] = useTransition();
+  const saveRename = () => {
+    if (!renaming) return;
+    const from = renaming.name;
+    const to = renaming.value.trim().slice(0, 80);
+    if (!to || to === from) {
+      setRenaming(null);
+      return;
+    }
+    const target = all.find((n) => n !== from && sameText(n, to)) ?? to;
+    const applyLocal = () => {
+      const next = groups.map((g) => (g === from ? target : g));
+      onGroups(next.filter((g, i) => next.indexOf(g) === i));
+      setRenaming(null);
+      setRenameMsg({ ok: true, text: target === to ? `Redenumită în „${to}”.` : `„${from}” a fost unită cu „${target}”.` });
+    };
+    if (!options.groups.includes(from)) return applyLocal();
+    startRename(async () => {
+      const res = await renameSchool(from, target);
+      if (!res.ok) return setRenameMsg({ ok: false, text: res.error });
+      applyLocal();
+      router.refresh();
+    });
+  };
   const addNew = () => {
     const name = (adding ?? "").trim().slice(0, 80);
     setAdding(null);
@@ -130,6 +158,54 @@ function AssignmentFields({
         <div className="flex flex-wrap gap-1.5" data-testid="assign-groups">
             {all.map((g) => {
               const on = groups.includes(g);
+              if (renaming?.name === g) {
+                return (
+                  <span key={g} className="inline-flex items-center gap-1">
+                    <input
+                      autoFocus
+                      value={renaming.value}
+                      maxLength={80}
+                      disabled={renamePending}
+                      onChange={(e) => setRenaming({ name: g, value: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          saveRename();
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setRenaming(null);
+                        }
+                      }}
+                      className="h-8 w-44 rounded-full border border-neon-orange/60 bg-black/40 px-3 text-xs outline-none"
+                      data-testid="rename-group-input"
+                    />
+                    <button type="button" onClick={saveRename} disabled={renamePending} aria-label="Salvează numele" className="grid size-8 place-items-center rounded-full bg-neon-orange text-onaccent" data-testid="rename-group-confirm">
+                      {renamePending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                    </button>
+                    <button type="button" onClick={() => setRenaming(null)} aria-label="Renunță" className="grid size-8 place-items-center rounded-full text-white/60 hover:bg-white/5">
+                      <X className="size-4" />
+                    </button>
+                  </span>
+                );
+              }
+              if (editMode) {
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => {
+                      setRenameMsg(null);
+                      setRenaming({ name: g, value: g });
+                    }}
+                    aria-label={`Corectează ${g}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-neon-orange/60 px-3 py-1.5 text-xs font-semibold text-white/80 transition hover:text-white"
+                    data-testid="rename-group"
+                  >
+                    {g} <Pencil className="size-3 text-neon-orange" />
+                  </button>
+                );
+              }
               return (
                 <button
                   key={g}
@@ -142,7 +218,7 @@ function AssignmentFields({
                 </button>
               );
             })}
-          {adding === null ? (
+          {editMode ? null : adding === null ? (
             <button
               type="button"
               onClick={() => setAdding("")}
@@ -180,8 +256,27 @@ function AssignmentFields({
               </button>
             </span>
           )}
+          {all.length > 0 && adding === null && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditMode((v) => !v);
+                setRenaming(null);
+                setRenameMsg(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${editMode ? "bg-neon-orange text-onaccent ring-neon-orange" : "text-white/60 ring-white/10 hover:text-white"}`}
+              data-testid="edit-groups"
+            >
+              {editMode ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />} {editMode ? "Gata" : "Corectează nume"}
+            </button>
+          )}
         </div>
-        <p className="text-[11px] text-white/40">O școală nouă apare și în filtre după salvare. Ca să primească notificări de program, adaug-o și în Program & Grupe cu același nume. Un nume greșit îl corectezi din butonul „Școli” de deasupra listei de utilizatori.</p>
+        {renameMsg && <p className={`text-xs ${renameMsg.ok ? "text-neon-green" : "text-red-400"}`} data-testid="rename-group-msg">{renameMsg.text}</p>}
+        <p className="text-[11px] text-white/40">
+          {editMode
+            ? "Apasă pe o școală ca să-i corectezi numele. Se schimbă la toți membrii și în Program & Grupe."
+            : "O școală nouă apare și în filtre după salvare. Ca să primească notificări de program, adaug-o și în Program & Grupe cu același nume. Un nume greșit îl corectezi cu „Corectează nume”."}
+        </p>
       </fieldset>
     </div>
   );

@@ -6,6 +6,7 @@ import {
   MessageCircle,
   MessagesSquare,
   Settings2,
+  ShoppingBag,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -26,6 +27,7 @@ export const DASH_NAV: DashNavItem[] = [
   { label: "Utilizatori", href: "/dashboard/users", roles: STAFF, icon: Users, desc: "Conturi, roluri, documente" },
   { label: "Mesaje", href: "/dashboard/messages", roles: STAFF, icon: MessageCircle, desc: "Conversații cu membrii" },
   { label: "Program & Grupe", href: "/dashboard/schedule", roles: STAFF, icon: CalendarDays, desc: "Ore, grupe, niveluri" },
+  { label: "Magazin", href: "/dashboard/shop", roles: STAFF, icon: ShoppingBag, desc: "Produse și comenzi" },
   { label: "Setări AcroMib", href: "/dashboard/acrofeed", roles: STAFF, icon: Settings2, desc: "Mesaj, anunț, linkuri" },
   { label: "Editare Despre Noi", href: "/dashboard/about", roles: STAFF, icon: Info, desc: "Echipă și galerie" },
 ];

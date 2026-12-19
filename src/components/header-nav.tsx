@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, House, Info, LayoutDashboard, LogOut, MessageSquare, Rss, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, House, Info, LayoutDashboard, LogOut, MessageSquare, Rss, ShoppingBag, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "./avatar";
 import { usePathname } from "next/navigation";
@@ -42,10 +42,12 @@ export function HeaderNav({
     { href: "/schedule", label: "Program", icon: CalendarDays },
     ...(dashboard ? [{ ...dashboard, icon: LayoutDashboard }] : []),
     { href: messagesHref, label: "Mesaje", icon: MessageSquare, badge: unread },
+    { href: "/magazin", label: "Magazin", icon: ShoppingBag },
     { href: "/despre", label: "Despre Noi", icon: Info },
   ];
   const tabs: Item[] = [
     ...items.slice(0, 3),
+    { href: "/magazin", label: "Magazin", icon: ShoppingBag },
     { href: messagesHref, label: "Mesaje", icon: MessageSquare, badge: unread },
     dashboard ? { ...dashboard, icon: LayoutDashboard } : { href: "/profil", label: "Profil", icon: UserRound },
   ];
@@ -109,7 +111,7 @@ export function HeaderNav({
               <Link
                 href={href}
                 aria-current={active(href) ? "page" : undefined}
-                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold transition-transform active:scale-95 ${active(href) ? "text-neon-orange" : "text-white/60"}`}
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[10px] min-[380px]:text-[11px] font-semibold transition-transform active:scale-95 ${active(href) ? "text-neon-orange" : "text-white/60"}`}
               >
                 {active(href) && <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-neon-orange shadow-[0_0_10px_rgb(255_106_0)]" />}
                 <span className="relative">

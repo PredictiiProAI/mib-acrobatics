@@ -6,6 +6,8 @@ export type AccountType = "Sportiv" | "Părinte" | "Antrenor";
 export type TrainingLevel = "beginner" | "intermediate" | "advanced";
 export type ScheduleLevel = "all" | "beginner" | "intermediate" | "advanced";
 export type BadgeColor = "violet" | "fuchsia" | "sky" | "emerald" | "amber" | "rose";
+export type ShopOrderStatus = "new" | "confirmed" | "ready" | "delivered" | "cancelled";
+export type ShopPaymentMethod = "club" | "card";
 export type AttendanceStatus = "attending" | "absent" | "pending";
 type ScheduleInsert = {
   group_name: string;
@@ -223,6 +225,52 @@ export type Database = {
           { foreignKeyName: "direct_messages_receiver_id_fkey"; columns: ["receiver_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] },
         ];
       };
+      shop_products: {
+        Row: {
+          id: string;
+          name: string;
+          description: string | null;
+          price_cents: number;
+          image_paths: string[];
+          sizes: string[];
+          stock: number | null;
+          active: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: { name: string; description?: string | null; price_cents: number; image_paths?: string[]; sizes?: string[]; stock?: number | null; active?: boolean; sort_order?: number };
+        Update: { name?: string; description?: string | null; price_cents?: number; image_paths?: string[]; sizes?: string[]; stock?: number | null; active?: boolean; sort_order?: number; updated_at?: string };
+        Relationships: [];
+      };
+      shop_orders: {
+        Row: {
+          id: string;
+          user_id: string;
+          status: ShopOrderStatus;
+          payment_method: ShopPaymentMethod;
+          paid: boolean;
+          paid_at: string | null;
+          total_cents: number;
+          note: string | null;
+          admin_note: string | null;
+          stripe_session_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: { paid?: boolean; paid_at?: string | null; admin_note?: string | null; updated_at?: string; stripe_session_id?: string | null };
+        Relationships: [{ foreignKeyName: "shop_orders_user_id_fkey"; columns: ["user_id"]; isOneToOne: false; referencedRelation: "users"; referencedColumns: ["id"] }];
+      };
+      shop_order_items: {
+        Row: { id: string; order_id: string; product_id: string | null; name: string; size: string | null; price_cents: number; qty: number };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          { foreignKeyName: "shop_order_items_order_id_fkey"; columns: ["order_id"]; isOneToOne: false; referencedRelation: "shop_orders"; referencedColumns: ["id"] },
+          { foreignKeyName: "shop_order_items_product_id_fkey"; columns: ["product_id"]; isOneToOne: false; referencedRelation: "shop_products"; referencedColumns: ["id"] },
+        ];
+      };
     };
     Views: {
       feed_posts: {
@@ -316,6 +364,8 @@ export type Database = {
         Returns: undefined;
       };
       admin_rename_group: { Args: { p_old: string; p_new: string }; Returns: undefined };
+      shop_place_order: { Args: { p_items: { product_id: string; qty: number; size: string | null }[]; p_method: ShopPaymentMethod; p_note: string | null }; Returns: string };
+      shop_set_order_status: { Args: { p_order: string; p_status: ShopOrderStatus }; Returns: undefined };
     };
     Enums: { app_role: AppRole; media_type: MediaType };
     CompositeTypes: { [_ in never]: never };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireRole, publicName } from "@/lib/auth";
 import { getUnreadCount } from "@/lib/messages";
+import { countNewOrders } from "@/lib/shop.server";
 import { createClient } from "@/lib/supabase/server";
 import { PUBLISHER_ROLES, ROLE_LABEL, isStaff } from "@/lib/roles";
 import { navFor } from "./nav";
@@ -42,6 +43,7 @@ const BADGES: Record<string, { load: (uid: string) => Promise<number>; title: (n
   "/dashboard/messages": { load: getUnreadCount, title: (n) => `${n} ${n === 1 ? "mesaj necitit" : "mesaje necitite"}` },
   "/dashboard/users": { load: membersMissingDocs, title: (n) => `${n} ${n === 1 ? "membru nou" : "membri noi"} cu documente lipsă` },
   "/dashboard/posts": { load: (uid) => newUnseen("posts", uid), title: (n) => `${n} ${n === 1 ? "postare nouă" : "postări noi"} ` },
+  "/dashboard/shop": { load: countNewOrders, title: (n) => `${n} ${n === 1 ? "comandă nouă" : "comenzi noi"}` },
   "/dashboard/comments": { load: (uid) => newUnseen("comments", uid), title: (n) => `${n} ${n === 1 ? "comentariu nou" : "comentarii noi"} ` },
 };
 

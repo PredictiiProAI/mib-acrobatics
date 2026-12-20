@@ -7,7 +7,16 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 let audible: HTMLVideoElement | null = null;
 
 /** Plays muted while at least 60% visible, pauses when scrolled away. */
-export function AutoplayVideo({ src, onDoubleClick }: { src: string; onDoubleClick?: () => void }) {
+export function AutoplayVideo({
+  src,
+  onDoubleClick,
+  onAspect,
+}: {
+  src: string;
+  onDoubleClick?: () => void;
+  /** Reports width / height once the metadata is known, so the card can match the clip's format. */
+  onAspect?: (ratio: number) => void;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
 
@@ -60,8 +69,12 @@ export function AutoplayVideo({ src, onDoubleClick }: { src: string; onDoubleCli
         playsInline
         preload="metadata"
         onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+        onLoadedMetadata={(e) => {
+          const { videoWidth: w, videoHeight: h } = e.currentTarget;
+          if (w && h) onAspect?.(w / h);
+        }}
         onDoubleClick={onDoubleClick}
-        className="size-full object-cover"
+        className="size-full object-contain"
       />
       <button
         type="button"

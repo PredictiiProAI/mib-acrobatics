@@ -21,6 +21,9 @@ import type { Viewer } from "./types";
 
 const fullDate = new Intl.DateTimeFormat("ro-RO", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Bucharest" });
 
+/** Reels (9:16) up to landscape (16:9) are shown whole; anything more extreme is letterboxed. */
+const clampRatio = (r: number) => Math.min(16 / 9, Math.max(9 / 16, r));
+
 export function PostCard({ post, viewer, priority, onDeleted }: { post: FeedPost; viewer: Viewer; priority?: boolean; onDeleted: (id: string) => void }) {
   const [mine, setMine] = useState<ReactionKey[]>(() =>
     sortReactions(post.my_reactions ?? (post.my_reaction ? [post.my_reaction] : post.liked_by_me ? [DEFAULT_REACTION] : [])),
@@ -35,6 +38,8 @@ export function PostCard({ post, viewer, priority, onDeleted }: { post: FeedPost
     requestAnimationFrame(() => setCommentsOpen(true));
   };
   const [burst, setBurst] = useState(0);
+  const isVideo = post.media_type === "video";
+  const [videoRatio, setVideoRatio] = useState(9 / 16);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -130,9 +135,13 @@ export function PostCard({ post, viewer, priority, onDeleted }: { post: FeedPost
       </header>
 
       <div className="md:px-3">
-        <div className="relative aspect-[4/5] overflow-hidden bg-black md:rounded-2xl md:ring-1 md:ring-white/5" onDoubleClick={post.media_type === "image" ? doubleTapLike : undefined}>
-          {post.media_type === "video" ? (
-            <AutoplayVideo src={post.media_url} onDoubleClick={doubleTapLike} />
+        <div
+          className={`relative overflow-hidden bg-black md:rounded-2xl md:ring-1 md:ring-white/5 ${isVideo ? "max-h-[85svh]" : "aspect-[4/5]"}`}
+          style={isVideo ? { aspectRatio: videoRatio } : undefined}
+          onDoubleClick={isVideo ? undefined : doubleTapLike}
+        >
+          {isVideo ? (
+            <AutoplayVideo src={post.media_url} onDoubleClick={doubleTapLike} onAspect={(r) => setVideoRatio(clampRatio(r))} />
           ) : (
             <Image src={post.media_url} alt={post.caption ?? `Postare de ${author}`} fill priority={priority} sizes="(min-width: 768px) 552px, 100vw" className="object-cover" />
           )}

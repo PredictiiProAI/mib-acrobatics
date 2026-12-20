@@ -24,7 +24,7 @@ export function PostAdminCard({ post, canEdit }: { post: FeedPost; canEdit: bool
     <li className={`glass overflow-hidden rounded-2xl transition ${pending ? "opacity-60" : ""}`}>
       <div className="relative aspect-[4/5] bg-black">
         {post.media_type === "video" ? (
-          <video src={`${post.media_url}#t=0.1`} muted playsInline preload="metadata" controls className="size-full object-cover" />
+          <video src={`${post.media_url}#t=0.1`} muted playsInline preload="metadata" controls className="size-full object-contain" />
         ) : (
           <Image src={post.media_url} alt={post.caption ?? "Postare"} fill sizes="(min-width: 1280px) 25vw, 50vw" className="object-cover" />
         )}

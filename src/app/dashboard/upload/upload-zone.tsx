@@ -5,14 +5,23 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui";
 import { createPost } from "@/lib/actions/posts";
-import { ACCEPT_ATTR, extensionFor, formatBytes, MAX_UPLOAD_BYTES, mediaTypeFor } from "@/lib/media";
+import {
+  extensionFor,
+  formatBytes,
+  isVideoFile,
+  MAX_SOURCE_VIDEO_BYTES,
+  MAX_UPLOAD_BYTES,
+  mediaTypeFor,
+  UPLOAD_ACCEPT_ATTR,
+  videoNeedsPrep,
+} from "@/lib/media";
 import type { MediaType } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/client";
 import { MEDIA_BUCKET, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 const REDIRECT_MS = 2000;
 
-type Status = "ready" | "uploading" | "saving" | "done" | "error";
+type Status = "ready" | "converting" | "uploading" | "saving" | "done" | "error";
 type Item = {
   id: string;
   file: File;
@@ -21,8 +30,22 @@ type Item = {
   caption: string;
   status: Status;
   progress: number;
+  /** Will be compressed / converted to MP4 on the device before upload. */
+  compress: boolean;
   error?: string;
 };
+
+/** Compresses or rewraps videos that are too big or won't play everywhere; small playable files pass through. */
+async function readyFile(item: Item, onProgress: (p: number) => void): Promise<File> {
+  if (item.type !== "video") return item.file;
+  const { prepareVideo } = await import("@/lib/video-compress");
+  try {
+    return await prepareVideo(item.file, onProgress);
+  } catch (e) {
+    if (!item.compress) return item.file;
+    throw e;
+  }
+}
 
 /** Upload straight to Storage (RLS: own folder, publisher roles) with progress reporting. */
 function uploadWithProgress(path: string, file: File, token: string, onProgress: (p: number) => void) {
@@ -71,11 +94,21 @@ export function UploadZone({ userId }: { userId: string }) {
     const accepted: Item[] = [];
     const errors: string[] = [];
     for (const file of Array.from(files)) {
-      const type = mediaTypeFor(file.type);
+      const type = mediaTypeFor(file.type) ?? (isVideoFile(file) ? "video" : null);
       if (!type) errors.push(`${file.name}: format neacceptat`);
-      else if (file.size > MAX_UPLOAD_BYTES) errors.push(`${file.name}: depășește ${formatBytes(MAX_UPLOAD_BYTES)}`);
+      else if (type === "image" && file.size > MAX_UPLOAD_BYTES) errors.push(`${file.name}: depășește ${formatBytes(MAX_UPLOAD_BYTES)}`);
+      else if (file.size > MAX_SOURCE_VIDEO_BYTES) errors.push(`${file.name}: depășește ${formatBytes(MAX_SOURCE_VIDEO_BYTES)}`);
       else
-        accepted.push({ id: crypto.randomUUID(), file, type, preview: URL.createObjectURL(file), caption: "", status: "ready", progress: 0 });
+        accepted.push({
+          id: crypto.randomUUID(),
+          file,
+          type,
+          preview: URL.createObjectURL(file),
+          caption: "",
+          status: "ready",
+          progress: 0,
+          compress: type === "video" && videoNeedsPrep(file),
+        });
     }
     setRejected(errors);
     setPublished(0);
@@ -100,14 +133,18 @@ export function UploadZone({ userId }: { userId: string }) {
       setBusy(false);
       return;
     }
+    // Compression can take minutes on a phone; keep the screen on so the WebView isn't paused.
+    const wakeLock = await navigator.wakeLock?.request("screen").catch(() => null);
     const doneIds: string[] = [];
     for (const item of pending) {
-      const path = `${userId}/${Date.now()}-${crypto.randomUUID()}.${extensionFor(item.file.type)}`;
-      update(item.id, { status: "uploading", progress: 0, error: undefined });
+      update(item.id, { status: item.type === "video" ? "converting" : "uploading", progress: 0, error: undefined });
       try {
-        await uploadWithProgress(path, item.file, token, (progress) => update(item.id, { progress }));
+        const file = await readyFile(item, (progress) => update(item.id, { progress }));
+        const path = `${userId}/${Date.now()}-${crypto.randomUUID()}.${extensionFor(file.type)}`;
+        update(item.id, { status: "uploading", progress: 0 });
+        await uploadWithProgress(path, file, token, (progress) => update(item.id, { progress }));
         update(item.id, { status: "saving", progress: 1 });
-        const result = await createPost({ storagePath: path, mime: item.file.type, caption: item.caption, isPublic });
+        const result = await createPost({ storagePath: path, mime: file.type, caption: item.caption, isPublic });
         if (!result.ok) throw new Error(result.error);
         update(item.id, { status: "done" });
         doneIds.push(item.id);
@@ -115,6 +152,7 @@ export function UploadZone({ userId }: { userId: string }) {
         update(item.id, { status: "error", error: e instanceof Error ? e.message : "Eroare necunoscută." });
       }
     }
+    await wakeLock?.release().catch(() => {});
     setBusy(false);
     if (!doneIds.length) return;
     setPublished((n) => n + doneIds.length);
@@ -188,7 +226,7 @@ export function UploadZone({ userId }: { userId: string }) {
         <input
           ref={inputRef}
           type="file"
-          accept={ACCEPT_ATTR}
+          accept={UPLOAD_ACCEPT_ATTR}
           multiple
           hidden
           data-testid="upload-input"
@@ -247,6 +285,11 @@ export function UploadZone({ userId }: { userId: string }) {
                     {item.type === "video" ? <Film className="size-3.5" /> : <ImageIcon className="size-3.5" />}
                     {formatBytes(item.file.size)}
                   </span>
+                  {item.compress && item.status === "ready" && (
+                    <span className="theme-dark absolute bottom-3 left-3 rounded-full bg-neon-orange/90 px-2.5 py-1 text-xs font-semibold text-black">
+                      Se va comprima automat
+                    </span>
+                  )}
                   {(item.status === "ready" || item.status === "error") && !busy && (
                     <button
                       type="button"
@@ -257,14 +300,16 @@ export function UploadZone({ userId }: { userId: string }) {
                       <X className="size-4" />
                     </button>
                   )}
-                  {(item.status === "uploading" || item.status === "saving") && (
+                  {(item.status === "converting" || item.status === "uploading" || item.status === "saving") && (
                     <div className="theme-dark absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 backdrop-blur-sm">
                       <Loader2 className="size-8 animate-spin text-neon-orange" />
                       <p className="text-sm font-semibold">
-                        {item.status === "saving" ? "Se publică…" : `${Math.round(item.progress * 100)}%`}
+                        {item.status === "saving"
+                          ? "Se publică…"
+                          : `${item.status === "converting" ? "Se optimizează" : "Se încarcă"} ${Math.round(item.progress * 100)}%`}
                       </p>
                       <div className="h-1.5 w-2/3 overflow-hidden rounded-full bg-white/10">
-                        <div className="h-full bg-neon-orange transition-[width]" style={{ width: `${item.progress * 100}%` }} />
+                        <div className={`h-full transition-[width] ${item.status === "converting" ? "bg-neon-green" : "bg-neon-orange"}`} style={{ width: `${item.progress * 100}%` }} />
                       </div>
                     </div>
                   )}

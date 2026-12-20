@@ -14,8 +14,8 @@ export default async function UploadPage() {
         <p className="text-xs uppercase tracking-[0.3em] text-neon-green">Upload Zone</p>
         <h1 className="mt-2 font-display text-3xl font-black sm:text-4xl">Încarcă media</h1>
         <p className="mt-2 text-white/60">
-          Fotografii (JPG, PNG, WEBP, GIF, HEIC) și videoclipuri (MP4, MOV, WEBM), maxim {formatBytes(MAX_UPLOAD_BYTES)} per fișier.
-          Fiecare fișier devine o postare în AcroMib.
+          Fotografii (JPG, PNG, WEBP, GIF, HEIC), maxim {formatBytes(MAX_UPLOAD_BYTES)}, și orice reel sau videoclip de pe telefon.
+          Videoclipurile mari se comprimă automat pe dispozitiv înainte de încărcare. Fiecare fișier devine o postare în AcroMib.
         </p>
       </div>
       <UploadZone userId={user.id} />

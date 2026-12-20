@@ -15,8 +15,21 @@ export const ALLOWED_MIME: Record<string, MediaType> = {
 };
 
 export const ACCEPT_ATTR = Object.keys(ALLOWED_MIME).join(",");
+/** Upload Zone also takes any video; it is converted to MP4 on the device when needed. */
+export const UPLOAD_ACCEPT_ATTR = `${ACCEPT_ATTR},video/*`;
 
 export const mediaTypeFor = (mime: string): MediaType | null => ALLOWED_MIME[mime] ?? null;
+
+/** Largest video accepted before on-device compression brings it under MAX_UPLOAD_BYTES. */
+export const MAX_SOURCE_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+
+const VIDEO_EXT = /\.(mp4|m4v|mov|webm|3gp|3g2|mkv|avi)$/i;
+
+/** Phones often label reels as video/3gpp, video/x-matroska or leave the type empty. */
+export const isVideoFile = (file: File) => file.type.startsWith("video/") || (!file.type && VIDEO_EXT.test(file.name));
+
+/** Videos that must go through prepareVideo (too big or not a type the bucket accepts). */
+export const videoNeedsPrep = (file: File) => file.size > MAX_UPLOAD_BYTES || mediaTypeFor(file.type) !== "video";
 
 const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
